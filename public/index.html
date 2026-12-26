@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPCA — Histórico e Calculadora de Reajuste</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">API REST · Node.js + Express</p>
+        <h1>IPCA — Reajuste &amp; Histórico</h1>
+        <p class="subtitle">
+          Demonstração da consulta de série mensal e cálculo de inflação acumulada.
+        </p>
+      </div>
+      <div class="status-panel">
+        <span id="sourceBadge" class="badge badge--loading">Carregando fonte...</span>
+        <span id="periodMeta" class="meta-text">Período: —</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card card--calc" aria-labelledby="calc-title">
+        <div class="card__header">
+          <h2 id="calc-title">Calculadora de Reajuste</h2>
+          <p class="card__desc">Cálculo composto e inclusivo nos meses inicial e final.</p>
+        </div>
+
+        <form id="calcForm" class="form" novalidate>
+          <div class="field field--full">
+            <label for="valor">Valor inicial (R$)</label>
+            <input
+              id="valor"
+              name="valor"
+              type="text"
+              inputmode="decimal"
+              value="1000,00"
+              placeholder="Ex.: 1000,00"
+              required
+            />
+          </div>
+
+          <fieldset class="fieldset">
+            <legend>Início</legend>
+            <div class="row">
+              <div class="field">
+                <label for="mesInicial">Mês</label>
+                <select id="mesInicial" name="mesInicial"></select>
+              </div>
+              <div class="field">
+                <label for="anoInicial">Ano</label>
+                <select id="anoInicial" name="anoInicial"></select>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Fim</legend>
+            <div class="row">
+              <div class="field">
+                <label for="mesFinal">Mês</label>
+                <select id="mesFinal" name="mesFinal"></select>
+              </div>
+              <div class="field">
+                <label for="anoFinal">Ano</label>
+                <select id="anoFinal" name="anoFinal"></select>
+              </div>
+            </div>
+          </fieldset>
+
+          <button id="calcBtn" type="submit" class="btn">Calcular reajuste</button>
+        </form>
+
+        <div id="calcError" class="alert alert--error" role="alert" hidden></div>
+
+        <div id="calcResult" class="result" hidden>
+          <div class="result__primary">
+            <span class="result__label">Valor reajustado</span>
+            <strong id="resValor" class="result__value">—</strong>
+          </div>
+          <dl class="result__stats">
+            <div>
+              <dt>Inflação acumulada</dt>
+              <dd id="resInflacao">—</dd>
+            </div>
+            <div>
+              <dt>Meses</dt>
+              <dd id="resMeses">—</dd>
+            </div>
+            <div>
+              <dt>Período</dt>
+              <dd id="resPeriodo">—</dd>
+            </div>
+            <div>
+              <dt>Fonte</dt>
+              <dd id="resFonte">—</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="card card--chart" aria-labelledby="chart-title">
+        <div class="card__header card__header--inline">
+          <div>
+            <h2 id="chart-title">Variação Mensal (%)</h2>
+            <p class="card__desc">Clique ou passe o mouse sobre uma barra para ver detalhes.</p>
+          </div>
+          <div class="inline-control">
+            <label for="anoFiltro">Ano</label>
+            <select id="anoFiltro"></select>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div id="chartTooltip" class="chart-tooltip" hidden></div>
+          <div id="chartContainer" class="chart" aria-label="Gráfico de barras do IPCA mensal"></div>
+        </div>
+
+        <div class="summary-strip">
+          <div>
+            <span>Acumulado no ano</span>
+            <strong id="yearAccum">—</strong>
+          </div>
+          <div>
+            <span>Maior alta</span>
+            <strong id="yearMax">—</strong>
+          </div>
+          <div>
+            <span>Menor variação</span>
+            <strong id="yearMin">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card--table" aria-labelledby="table-title">
+        <div class="card__header card__header--inline">
+          <div>
+            <h2 id="table-title">Histórico de Registros</h2>
+            <p id="tableCount" class="card__desc">—</p>
+          </div>
+          <button id="refreshBtn" type="button" class="btn btn--secondary">Atualizar dados</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Competência</th>
+                <th class="align-right">IPCA mensal</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr>
+                <td colspan="3" class="empty">Carregando histórico...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Dados oficiais: Banco Central do Brasil (SGS série 433), com cache e fallback local.</span>
+    </footer>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

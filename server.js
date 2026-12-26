@@ -1,12 +1,6 @@
-// server.js
+import app from './app.js';
 
-import express from 'express';
-import ipcaRoutes from './routes/ipcaRoutes.js';
-
-const app = express();
-const PORT = 8080;
-
-app.use(ipcaRoutes);
+const PORT = Number(process.env.PORT) || 8080;
 
 app.listen(PORT, () => {
   console.log(`Servidor iniciado na porta ${PORT}`);

@@ -3,80 +3,130 @@ import ipcaService from '../services/ipcaService.js';
 
 const router = express.Router();
 
-router.get('/historicoIPCA/calculo', (req, res) => {
-  const { valor, mesInicial, anoInicial, mesFinal, anoFinal } = req.query;
-
-  // Verifica se os parâmetros necessários estão presentes
-  if (!valor || !mesInicial || !anoInicial || !mesFinal || !anoFinal) {
-    return res.status(400).json({ erro: 'Parâmetros incompletos' });
+function parseInteiroEstrito(raw) {
+  if (typeof raw !== 'string' || !/^-?\d+$/.test(raw.trim())) {
+    return NaN;
   }
+  const numero = Number(raw.trim());
+  return Number.isSafeInteger(numero) ? numero : NaN;
+}
 
-  // Converte os parâmetros para números inteiros
-  const valorFloat = parseFloat(valor);
-  const mesInicialInt = parseInt(mesInicial);
-  const anoInicialInt = parseInt(anoInicial);
-  const mesFinalInt = parseInt(mesFinal);
-  const anoFinalInt = parseInt(anoFinal);
-
-  // Verifica se os parâmetros são válidos
-  if (isNaN(valorFloat) || isNaN(mesInicialInt) || isNaN(anoInicialInt) || isNaN(mesFinalInt) || isNaN(anoFinalInt)) {
-    return res.status(400).json({ erro: 'Parâmetros inválidos' });
+function parseNumeroEstrito(raw) {
+  if (typeof raw !== 'string') {
+    return NaN;
   }
-
-  // Verifica se o intervalo de datas é válido
-  if (anoInicialInt > anoFinalInt || (anoInicialInt === anoFinalInt && mesInicialInt > mesFinalInt)) {
-    return res.status(400).json({ erro: 'Intervalo de datas inválido' });
+  const normalizado = raw.trim().replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(normalizado)) {
+    return NaN;
   }
+  const numero = Number(normalizado);
+  return Number.isFinite(numero) ? numero : NaN;
+}
 
-  // Calcula o reajuste com base nos parâmetros fornecidos
-  const resultado = ipcaService.calcularReajuste(valorFloat, mesInicialInt, anoInicialInt, mesFinalInt, anoFinalInt);
-  res.json({ resultado: resultado });
+router.get('/historicoIPCA/calculo', async (req, res, next) => {
+  try {
+    const { valor, mesInicial, anoInicial, mesFinal, anoFinal } = req.query;
+
+    if (
+      valor === undefined ||
+      mesInicial === undefined ||
+      anoInicial === undefined ||
+      mesFinal === undefined ||
+      anoFinal === undefined
+    ) {
+      return res.status(400).json({ erro: 'Parâmetros incompletos' });
+    }
+
+    const valorNumero = parseNumeroEstrito(valor);
+    const mesInicialInt = parseInteiroEstrito(mesInicial);
+    const anoInicialInt = parseInteiroEstrito(anoInicial);
+    const mesFinalInt = parseInteiroEstrito(mesFinal);
+    const anoFinalInt = parseInteiroEstrito(anoFinal);
+
+    const { dados, fonte } = await ipcaService.obterDados();
+    res.set('X-IPCA-Source', fonte);
+
+    const limites = ipcaService.obterLimitesDeLista(dados);
+    const erroValidacao = ipcaService.validarParametrosCalculo(
+      valorNumero,
+      mesInicialInt,
+      anoInicialInt,
+      mesFinalInt,
+      anoFinalInt,
+      limites
+    );
+
+    if (erroValidacao) {
+      return res.status(400).json({ erro: erroValidacao });
+    }
+
+    const calculo = await ipcaService.calcularReajusteDetalhado(
+      valorNumero,
+      mesInicialInt,
+      anoInicialInt,
+      mesFinalInt,
+      anoFinalInt,
+      dados
+    );
+
+    return res.json({
+      ...calculo,
+      fonte,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
-router.get('/historicoIPCA/:id', (req, res) => {
-  const id = req.params.id;
+router.get('/historicoIPCA/:id', async (req, res, next) => {
+  try {
+    const idInt = parseInteiroEstrito(req.params.id);
 
-  // Verifica se o ID é um número inteiro
-  if (isNaN(parseInt(id))) {
-    return res.status(400).json({ erro: 'ID inválido' });
+    if (!Number.isInteger(idInt) || idInt <= 0) {
+      return res.status(400).json({ erro: 'ID inválido' });
+    }
+
+    const { dados, fonte } = await ipcaService.obterDados();
+    res.set('X-IPCA-Source', fonte);
+
+    const historico = dados.find((item) => item.id === idInt);
+
+    if (!historico) {
+      return res.status(404).json({ erro: 'Histórico não encontrado' });
+    }
+
+    return res.json(historico);
+  } catch (err) {
+    return next(err);
   }
-
-  // Busca o histórico pelo ID fornecido
-  const historico = ipcaService.buscarHistoricoPorId(id);
-
-  // Verifica se o histórico foi encontrado
-  if (!historico) {
-    return res.status(404).json({ erro: 'Histórico não encontrado' });
-  }
-
-  res.json(historico);
 });
 
-router.get('/historicoIPCA', (req, res) => {
-  const ano = req.query.ano;
+router.get('/historicoIPCA', async (req, res, next) => {
+  try {
+    const { ano } = req.query;
+    const { dados, fonte } = await ipcaService.obterDados();
+    res.set('X-IPCA-Source', fonte);
 
-  // Verifica se o ano foi fornecido como parâmetro
-  if (!ano) {
-    return res.status(400).json({ erro: 'Ano não especificado' });
+    if (ano === undefined) {
+      return res.json(dados);
+    }
+
+    const anoInt = parseInteiroEstrito(ano);
+
+    if (!Number.isInteger(anoInt)) {
+      return res.status(400).json({ erro: 'Ano inválido' });
+    }
+
+    const historicoPorAno = dados.filter((item) => item.ano === anoInt);
+
+    if (historicoPorAno.length === 0) {
+      return res.status(404).json({ erro: 'Nenhum histórico encontrado para o ano especificado' });
+    }
+
+    return res.json(historicoPorAno);
+  } catch (err) {
+    return next(err);
   }
-
-  // Converte o ano para número inteiro
-  const anoInt = parseInt(ano);
-
-  // Verifica se o ano é um número válido
-  if (isNaN(anoInt)) {
-    return res.status(400).json({ erro: 'Ano inválido' });
-  }
-
-  // Busca o histórico pelo ano fornecido
-  const historicoPorAno = ipcaService.buscarHistoricoPorAno(anoInt);
-
-  // Verifica se o histórico foi encontrado
-  if (historicoPorAno.length === 0) {
-    return res.status(404).json({ erro: 'Nenhum histórico encontrado para o ano especificado' });
-  }
-
-  res.json(historicoPorAno);
 });
 
 export default router;
