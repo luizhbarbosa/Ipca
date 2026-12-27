@@ -67,7 +67,7 @@ export function criarDataProvider(options = {}) {
     (Number(process.env.IPCA_FETCH_TIMEOUT_MS) > 0
       ? Number(process.env.IPCA_FETCH_TIMEOUT_MS)
       : DEFAULT_TIMEOUT_MS);
-  const useBcb = options.useBcb ?? process.env.IPCA_USE_BCB !== 'false';
+  const useBcb = () => options.useBcb ?? process.env.IPCA_USE_BCB !== 'false';
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const now = options.now ?? (() => Date.now());
   const localData = options.localData ?? historicoLocal;
@@ -107,7 +107,7 @@ export function criarDataProvider(options = {}) {
   }
 
   async function obterHistorico() {
-    if (!useBcb) {
+    if (!useBcb()) {
       return {
         dados: localData,
         fonte: 'local',

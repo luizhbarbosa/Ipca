@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import historicoInflacao from '../dados/dados.js';
 import { normalizarDadosBcb, criarDataProvider } from '../services/ipcaDataProvider.js';
 import ipcaService from '../services/ipcaService.js';
-import app from '../app.js';
 
 describe('Integridade de dados/dados.js', () => {
   it('possui IDs únicos e sequenciais de 1 até o total de registros', () => {
@@ -197,9 +196,10 @@ describe('Rotas HTTP', () => {
   let baseUrl;
   const originalUseBcb = process.env.IPCA_USE_BCB;
 
-  before(() => {
+  before(async () => {
     process.env.IPCA_USE_BCB = 'false';
-    return new Promise((resolve) => {
+    const { default: app } = await import('../app.js');
+    await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
         const { port } = server.address();
         baseUrl = `http://127.0.0.1:${port}`;
